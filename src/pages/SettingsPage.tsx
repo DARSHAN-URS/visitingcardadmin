@@ -11,6 +11,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onRefresh }) => {
   const [authToken, setAuthToken] = useState(apiService.getAuthToken());
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
+  const [passkey, setPasskey] = useState('');
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [testStatus, setTestStatus] = useState<string | null>(null);
   const [isTesting, setIsTesting] = useState(false);
@@ -21,6 +22,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onRefresh }) => {
     setTestStatus('Settings saved to localStorage successfully.');
     onRefresh();
     setTimeout(() => setTestStatus(null), 3000);
+  };
+
+  const handlePasskeyLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passkey.trim()) return;
+    setIsSigningIn(true);
+    setTestStatus('Verifying admin passkey...');
+    try {
+      const result = await apiService.signInWithPasskey(passkey);
+      if (result.ok) {
+        setAuthToken(apiService.getAuthToken());
+        setPasskey('');
+        setTestStatus('✅ Passkey verified! Loading live admin data...');
+        onRefresh();
+      } else {
+        setTestStatus(`❌ Passkey sign-in failed: ${result.error}`);
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
   };
 
   const handleAdminLogin = async (e: React.FormEvent) => {
@@ -76,6 +97,48 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onRefresh }) => {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          {/* Quick Passkey Sign-In */}
+          <form
+            onSubmit={handlePasskeyLogin}
+            style={{
+              backgroundColor: 'var(--bg-dark-700)',
+              padding: 20,
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, color: 'var(--text-primary)' }}>
+              <Key size={16} color="var(--brand-primary)" />
+              <span>Quick Sign-In with Admin Passkey</span>
+            </div>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <input
+                type="password"
+                placeholder="Enter Admin Passkey"
+                value={passkey}
+                onChange={(e) => setPasskey(e.target.value)}
+                required
+                style={{
+                  flex: 1,
+                  backgroundColor: 'var(--bg-dark-800)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '10px 14px',
+                  color: 'var(--text-primary)',
+                  fontSize: '0.85rem',
+                  outline: 'none',
+                }}
+              />
+              <button type="submit" className="btn btn-primary btn-sm" disabled={isSigningIn}>
+                <Key size={14} />
+                {isSigningIn ? 'Verifying...' : 'Enter with Passkey'}
+              </button>
+            </div>
+          </form>
+
           {/* Admin Sign-In */}
           <form
             onSubmit={handleAdminLogin}

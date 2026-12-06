@@ -51,6 +51,28 @@ class AdminApiService {
     localStorage.removeItem('altruist_admin_token');
   }
 
+  public async signInWithPasskey(passkey: string): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = await fetch(`${this.baseUrl}/admin/auth/passkey`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passkey: passkey.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: json.message || json.detail || 'Invalid admin passkey' };
+      }
+      const token = json.data?.access_token;
+      if (token) {
+        this.setAuthToken(token);
+        return { ok: true };
+      }
+      return { ok: false, error: 'No access token returned by backend' };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Network error during passkey sign-in' };
+    }
+  }
+
   public async signInWithEmail(email: string, password: string): Promise<{ ok: boolean; error?: string }> {
     try {
       const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {

@@ -24,6 +24,8 @@ export const App: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [quickPasskey, setQuickPasskey] = useState('');
+  const [isUnlocking, setIsUnlocking] = useState(false);
 
   // Core Data States
   const [metrics, setMetrics] = useState<AdminMetrics>({
@@ -189,19 +191,64 @@ export const App: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
+                flexWrap: 'wrap',
                 gap: 12,
                 color: '#FCA5A5',
                 fontSize: '0.86rem',
               }}
             >
               <span>{apiError}</span>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!quickPasskey.trim()) return;
+                    setIsUnlocking(true);
+                    try {
+                      const res = await apiService.signInWithPasskey(quickPasskey);
+                      if (res.ok) {
+                        setQuickPasskey('');
+                        setApiError(null);
+                        await loadData();
+                      } else {
+                        setApiError(res.error || 'Invalid admin passkey');
+                      }
+                    } finally {
+                      setIsUnlocking(false);
+                    }
+                  }}
+                  style={{ display: 'flex', gap: 6, alignItems: 'center' }}
+                >
+                  <input
+                    type="password"
+                    placeholder="Admin Passkey"
+                    value={quickPasskey}
+                    onChange={(e) => setQuickPasskey(e.target.value)}
+                    style={{
+                      backgroundColor: 'var(--bg-dark-800)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-sm)',
+                      padding: '6px 10px',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.8rem',
+                      outline: 'none',
+                      width: 160,
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={isUnlocking}
+                  >
+                    {isUnlocking ? 'Unlocking...' : 'Enter with Passkey'}
+                  </button>
+                </form>
                 {activeTab !== 'settings' && (
                   <button
-                    className="btn btn-primary btn-sm"
+                    className="btn btn-secondary btn-sm"
                     onClick={() => setActiveTab('settings')}
                   >
-                    Sign In / Settings
+                    Settings
                   </button>
                 )}
                 <button
