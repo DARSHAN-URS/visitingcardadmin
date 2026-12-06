@@ -5,6 +5,9 @@ import {
   Booking,
   PaymentTransaction,
   CategoryItem,
+  SubcategoryItem,
+  ServiceItem,
+  AdminUserItem,
 } from '../types';
 
 const SUPABASE_URL =
@@ -221,6 +224,30 @@ class AdminApiService {
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
       throw new Error(errJson.message || errJson.detail || `Review failed (${res.status})`);
+    }
+    return true;
+  }
+
+  public async reviewWorkerDocument(
+    workerId: string,
+    documentId: string,
+    action: 'APPROVE' | 'REJECT',
+    rejectionReason?: string
+  ): Promise<boolean> {
+    const res = await fetch(
+      `${this.baseUrl}/admin/workers/${workerId}/documents/${documentId}/review`,
+      {
+        method: 'POST',
+        headers: this.getHeaders(true),
+        body: JSON.stringify({
+          action,
+          rejection_reason: action === 'REJECT' ? (rejectionReason || 'Document unclear or invalid') : undefined,
+        }),
+      }
+    );
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || errJson.detail || `Document review failed (${res.status})`);
     }
     return true;
   }
@@ -456,6 +483,210 @@ class AdminApiService {
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
       throw new Error(errJson.message || errJson.detail || `Category update failed (${res.status})`);
+    }
+    return true;
+  }
+
+  public async deleteCategory(categoryId: string): Promise<boolean> {
+    const res = await fetch(`${this.baseUrl}/admin/categories/${categoryId}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || errJson.detail || `Category delete failed (${res.status})`);
+    }
+    return true;
+  }
+
+  public async getSubcategories(categoryId?: string): Promise<SubcategoryItem[]> {
+    try {
+      const query = categoryId ? `?category_id=${encodeURIComponent(categoryId)}` : '';
+      const res = await fetch(`${this.baseUrl}/admin/subcategories${query}`, {
+        headers: this.getHeaders(),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const list = Array.isArray(json.data) ? json.data : [];
+        return list.map((s: any): SubcategoryItem => ({
+          id: s.id ?? '',
+          category_id: s.category_id ?? '',
+          name: s.name ?? '',
+          slug: s.slug ?? '',
+          description: s.description ?? '',
+          services_count: Number(s.services_count ?? 0),
+          is_active: Boolean(s.is_active ?? true),
+        }));
+      }
+      this.handleHttpFailure(res.status, 'Loading subcategories');
+    } catch (err: any) {
+      this.lastError = `Backend unreachable: ${err?.message || 'Network error'}`;
+    }
+    return [];
+  }
+
+  public async createSubcategory(sub: {
+    category_id: string;
+    name: string;
+    slug: string;
+    description: string;
+    is_active: boolean;
+  }): Promise<boolean> {
+    const res = await fetch(`${this.baseUrl}/admin/subcategories`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(sub),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || errJson.detail || `Subcategory creation failed (${res.status})`);
+    }
+    return true;
+  }
+
+  public async toggleSubcategoryStatus(subcategoryId: string, currentStatus?: boolean): Promise<boolean> {
+    const res = await fetch(`${this.baseUrl}/admin/subcategories/${subcategoryId}`, {
+      method: 'PATCH',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ is_active: !(currentStatus ?? true) }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || errJson.detail || `Subcategory update failed (${res.status})`);
+    }
+    return true;
+  }
+
+  public async deleteSubcategory(subcategoryId: string): Promise<boolean> {
+    const res = await fetch(`${this.baseUrl}/admin/subcategories/${subcategoryId}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || errJson.detail || `Subcategory delete failed (${res.status})`);
+    }
+    return true;
+  }
+
+  public async getServices(subcategoryId?: string): Promise<ServiceItem[]> {
+    try {
+      const query = subcategoryId
+        ? `?subcategory_id=${encodeURIComponent(subcategoryId)}&page_size=100`
+        : '?page_size=100';
+      const res = await fetch(`${this.baseUrl}/admin/services${query}`, {
+        headers: this.getHeaders(),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const items = json.data?.items ?? (Array.isArray(json.data) ? json.data : []);
+        return items.map((s: any): ServiceItem => ({
+          id: s.id ?? '',
+          subcategory_id: s.subcategory_id ?? '',
+          name: s.name ?? '',
+          slug: s.slug ?? '',
+          short_description: s.short_description ?? s.description ?? '',
+          base_price: Number(s.base_price ?? 0),
+          price_type: (s.price_type ?? 'FIXED') as ServiceItem['price_type'],
+          estimated_duration_minutes: Number(s.estimated_duration_minutes ?? 60),
+          is_active: Boolean(s.is_active ?? true),
+        }));
+      }
+      this.handleHttpFailure(res.status, 'Loading services');
+    } catch (err: any) {
+      this.lastError = `Backend unreachable: ${err?.message || 'Network error'}`;
+    }
+    return [];
+  }
+
+  public async createService(service: {
+    subcategory_id: string;
+    name: string;
+    slug: string;
+    short_description: string;
+    base_price: number;
+    price_type: 'FIXED' | 'HOURLY' | 'INSPECTION';
+    estimated_duration_minutes: number;
+    is_active: boolean;
+  }): Promise<boolean> {
+    const res = await fetch(`${this.baseUrl}/admin/services`, {
+      method: 'POST',
+      headers: this.getHeaders(true),
+      body: JSON.stringify(service),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || errJson.detail || `Service creation failed (${res.status})`);
+    }
+    return true;
+  }
+
+  public async toggleServiceStatus(serviceId: string, currentStatus?: boolean): Promise<boolean> {
+    const res = await fetch(`${this.baseUrl}/admin/services/${serviceId}`, {
+      method: 'PATCH',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ is_active: !(currentStatus ?? true) }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || errJson.detail || `Service update failed (${res.status})`);
+    }
+    return true;
+  }
+
+  public async deleteService(serviceId: string): Promise<boolean> {
+    const res = await fetch(`${this.baseUrl}/admin/services/${serviceId}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || errJson.detail || `Service delete failed (${res.status})`);
+    }
+    return true;
+  }
+
+  // --- Platform Users ---
+  public async getUsers(role?: string, statusFilter?: string): Promise<AdminUserItem[]> {
+    try {
+      const params = new URLSearchParams({ page_size: '200' });
+      if (role && role !== 'ALL') params.set('role', role);
+      if (statusFilter && statusFilter !== 'ALL') params.set('status', statusFilter);
+      const res = await fetch(`${this.baseUrl}/admin/users?${params.toString()}`, {
+        headers: this.getHeaders(),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const items = json.data?.items ?? [];
+        return items.map((u: any): AdminUserItem => ({
+          id: u.id ?? '',
+          full_name: u.full_name ?? '',
+          email: u.email ?? '',
+          phone: u.phone ?? '',
+          role: u.role ?? 'CUSTOMER',
+          status: u.status ?? 'ACTIVE',
+          is_active: Boolean(u.is_active ?? true),
+          is_verified: Boolean(u.is_verified ?? false),
+          wallet_balance: Number(u.wallet_balance ?? 0),
+          created_at: u.created_at ?? '',
+        }));
+      }
+      this.handleHttpFailure(res.status, 'Loading users');
+    } catch (err: any) {
+      this.lastError = `Backend unreachable: ${err?.message || 'Network error'}`;
+    }
+    return [];
+  }
+
+  public async updateUserStatus(userId: string, status: 'ACTIVE' | 'SUSPENDED'): Promise<boolean> {
+    const res = await fetch(`${this.baseUrl}/admin/users/${userId}/status`, {
+      method: 'PATCH',
+      headers: this.getHeaders(true),
+      body: JSON.stringify({ status }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.message || errJson.detail || `User status update failed (${res.status})`);
     }
     return true;
   }

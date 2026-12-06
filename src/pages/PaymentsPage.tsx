@@ -14,11 +14,13 @@ import { Modal } from '../components/Modal';
 
 interface PaymentsPageProps {
   payments: PaymentTransaction[];
+  globalSearch?: string;
   onRefundPayment: (paymentId: string, reason: string) => Promise<void>;
 }
 
 export const PaymentsPage: React.FC<PaymentsPageProps> = ({
   payments,
+  globalSearch = '',
   onRefundPayment,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -28,8 +30,9 @@ export const PaymentsPage: React.FC<PaymentsPageProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const filteredPayments = payments.filter((p) => {
-    const query = searchQuery.toLowerCase();
+    const query = (searchQuery || globalSearch).trim().toLowerCase();
     return (
+      query === '' ||
       (p.payment_number || '').toLowerCase().includes(query) ||
       (p.booking_number || '').toLowerCase().includes(query) ||
       (p.customer_name || '').toLowerCase().includes(query) ||

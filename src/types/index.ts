@@ -154,3 +154,16 @@ export interface AdminMetrics {
   total_customers: number;
   active_videos: number;
 }
+
+export interface AdminUserItem {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  role: string;
+  status: 'ACTIVE' | 'SUSPENDED' | string;
+  is_active: boolean;
+  is_verified: boolean;
+  wallet_balance: number;
+  created_at: string;
+}

@@ -16,11 +16,13 @@ import { Modal } from '../components/Modal';
 
 interface BookingsPageProps {
   bookings: Booking[];
+  globalSearch?: string;
   onCancelBooking: (bookingId: string, reason: string) => Promise<void>;
 }
 
 export const BookingsPage: React.FC<BookingsPageProps> = ({
   bookings,
+  globalSearch = '',
   onCancelBooking,
 }) => {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -32,14 +34,16 @@ export const BookingsPage: React.FC<BookingsPageProps> = ({
   const [cancelReason, setCancelReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const effectiveSearch = (searchQuery || globalSearch).trim().toLowerCase();
+
   const filteredBookings = bookings.filter((b) => {
     const matchesStatus = statusFilter === 'ALL' || b.status === statusFilter;
     const matchesSearch =
-      searchQuery === '' ||
-      (b.booking_number || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (b.customer_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (b.worker_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (b.city || '').toLowerCase().includes(searchQuery.toLowerCase());
+      effectiveSearch === '' ||
+      (b.booking_number || '').toLowerCase().includes(effectiveSearch) ||
+      (b.customer_name || '').toLowerCase().includes(effectiveSearch) ||
+      (b.worker_name || '').toLowerCase().includes(effectiveSearch) ||
+      (b.city || '').toLowerCase().includes(effectiveSearch);
     return matchesStatus && matchesSearch;
   });
 

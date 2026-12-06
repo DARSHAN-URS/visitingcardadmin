@@ -18,14 +18,26 @@ import { Modal } from '../components/Modal';
 
 interface WorkersPageProps {
   workers: Worker[];
+  globalSearch?: string;
   onReviewWorker: (
     workerId: string,
     action: 'APPROVE' | 'REJECT' | 'SUSPEND' | 'ACTIVATE',
     notes: string
   ) => Promise<void>;
+  onReviewDocument?: (
+    workerId: string,
+    documentId: string,
+    action: 'APPROVE' | 'REJECT',
+    reason?: string
+  ) => Promise<void>;
 }
 
-export const WorkersPage: React.FC<WorkersPageProps> = ({ workers, onReviewWorker }) => {
+export const WorkersPage: React.FC<WorkersPageProps> = ({
+  workers,
+  globalSearch = '',
+  onReviewWorker,
+  onReviewDocument,
+}) => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
@@ -36,13 +48,16 @@ export const WorkersPage: React.FC<WorkersPageProps> = ({ workers, onReviewWorke
   const [reviewNotes, setReviewNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedDocImage, setSelectedDocImage] = useState<string | null>(null);
+  const [reviewingDocId, setReviewingDocId] = useState<string | null>(null);
+
+  const effectiveSearch = (searchQuery || globalSearch).trim().toLowerCase();
 
   const filteredWorkers = workers.filter((w) => {
     const matchesStatus = selectedStatus === 'ALL' || w.verification_status === selectedStatus;
     const matchesSearch =
-      searchQuery === '' ||
-      (w.professional_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (w.trade_category || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      effectiveSearch === '' ||
+      (w.professional_name || '').toLowerCase().includes(effectiveSearch) ||
+      (w.trade_category || '').toLowerCase().includes(effectiveSearch) ||
       (w.operating_city || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (w.primary_phone || '').includes(searchQuery);
     return matchesStatus && matchesSearch;
@@ -422,18 +437,81 @@ export const WorkersPage: React.FC<WorkersPageProps> = ({ workers, onReviewWorke
                         onClick={() => setSelectedDocImage(doc.file_url)}
                       />
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                           Click image to view high-res full scan
                         </span>
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          style={{ fontSize: '0.72rem', padding: '3px 8px' }}
-                          onClick={() => setSelectedDocImage(doc.file_url)}
-                        >
-                          <ExternalLink size={12} />
-                          Full View
-                        </button>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          {onReviewDocument && doc.verification_status !== 'VERIFIED' && (
+                            <button
+                              className="btn btn-success btn-sm"
+                              style={{ fontSize: '0.72rem', padding: '3px 8px' }}
+                              disabled={reviewingDocId === doc.id}
+                              onClick={async () => {
+                                setReviewingDocId(doc.id);
+                                try {
+                                  await onReviewDocument(selectedWorker.id, doc.id, 'APPROVE');
+                                  setSelectedWorker((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          documents: prev.documents.map((d) =>
+                                            d.id === doc.id ? { ...d, verification_status: 'VERIFIED' } : d
+                                          ),
+                                        }
+                                      : prev
+                                  );
+                                } finally {
+                                  setReviewingDocId(null);
+                                }
+                              }}
+                            >
+                              <CheckCircle size={12} />
+                              Approve Doc
+                            </button>
+                          )}
+                          {onReviewDocument && doc.verification_status !== 'REJECTED' && (
+                            <button
+                              className="btn btn-danger btn-sm"
+                              style={{ fontSize: '0.72rem', padding: '3px 8px' }}
+                              disabled={reviewingDocId === doc.id}
+                              onClick={async () => {
+                                setReviewingDocId(doc.id);
+                                try {
+                                  await onReviewDocument(
+                                    selectedWorker.id,
+                                    doc.id,
+                                    'REJECT',
+                                    'Document scan unclear or mismatch'
+                                  );
+                                  setSelectedWorker((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          documents: prev.documents.map((d) =>
+                                            d.id === doc.id ? { ...d, verification_status: 'REJECTED' } : d
+                                          ),
+                                        }
+                                      : prev
+                                  );
+                                } finally {
+                                  setReviewingDocId(null);
+                                }
+                              }}
+                            >
+                              <XCircle size={12} />
+                              Reject Doc
+                            </button>
+                          )}
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            style={{ fontSize: '0.72rem', padding: '3px 8px' }}
+                            onClick={() => setSelectedDocImage(doc.file_url)}
+                          >
+                            <ExternalLink size={12} />
+                            Full View
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}

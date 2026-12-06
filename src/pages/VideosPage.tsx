@@ -18,6 +18,7 @@ import { Modal } from '../components/Modal';
 
 interface VideosPageProps {
   videos: VideoReel[];
+  globalSearch?: string;
   onReviewVideo: (
     videoId: string,
     action: 'APPROVE' | 'REJECT' | 'REMOVE' | 'RESTORE',
@@ -25,7 +26,7 @@ interface VideosPageProps {
   ) => Promise<void>;
 }
 
-export const VideosPage: React.FC<VideosPageProps> = ({ videos, onReviewVideo }) => {
+export const VideosPage: React.FC<VideosPageProps> = ({ videos, globalSearch = '', onReviewVideo }) => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [activePlayingId, setActivePlayingId] = useState<string | null>(null);
 
@@ -35,9 +36,16 @@ export const VideosPage: React.FC<VideosPageProps> = ({ videos, onReviewVideo })
   const [moderationReason, setModerationReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const q = globalSearch.trim().toLowerCase();
   const filteredVideos = videos.filter((v) => {
-    if (selectedStatus === 'ALL') return true;
-    return v.moderation_status === selectedStatus;
+    const matchesStatus = selectedStatus === 'ALL' || v.moderation_status === selectedStatus;
+    const matchesSearch =
+      q === '' ||
+      (v.title || '').toLowerCase().includes(q) ||
+      (v.worker_name || '').toLowerCase().includes(q) ||
+      (v.category || '').toLowerCase().includes(q) ||
+      (v.worker_trade || '').toLowerCase().includes(q);
+    return matchesStatus && matchesSearch;
   });
 
   const openActionModal = (video: VideoReel, action: 'APPROVE' | 'REJECT' | 'REMOVE' | 'RESTORE') => {

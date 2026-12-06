@@ -8,6 +8,7 @@ import { VideosPage } from './pages/VideosPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { PaymentsPage } from './pages/PaymentsPage';
+import { UsersPage } from './pages/UsersPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { apiService } from './services/api';
 import {
@@ -17,6 +18,9 @@ import {
   Booking,
   PaymentTransaction,
   CategoryItem,
+  SubcategoryItem,
+  ServiceItem,
+  AdminUserItem,
 } from './types';
 
 export const App: React.FC = () => {
@@ -41,26 +45,35 @@ export const App: React.FC = () => {
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [videos, setVideos] = useState<VideoReel[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [subcategories, setSubcategories] = useState<SubcategoryItem[]>([]);
+  const [services, setServices] = useState<ServiceItem[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [payments, setPayments] = useState<PaymentTransaction[]>([]);
+  const [users, setUsers] = useState<AdminUserItem[]>([]);
 
   const loadData = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      const [m, w, v, c, b, p] = await Promise.all([
+      const [m, w, v, c, sc, sv, b, p, u] = await Promise.all([
         apiService.getMetrics(),
         apiService.getWorkers(),
         apiService.getVideos(),
         apiService.getCategories(),
+        apiService.getSubcategories(),
+        apiService.getServices(),
         apiService.getBookings(),
         apiService.getPayments(),
+        apiService.getUsers(),
       ]);
       setMetrics(m);
       setWorkers(w);
       setVideos(v);
       setCategories(c);
+      setSubcategories(sc);
+      setServices(sv);
       setBookings(b);
       setPayments(p);
+      setUsers(u);
       setApiError(apiService.lastError);
     } catch (err: any) {
       console.error('Error loading admin data:', err);
@@ -138,12 +151,117 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleDeleteCategory = async (catId: string) => {
+    try {
+      await apiService.deleteCategory(catId);
+      await loadData();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to delete category');
+    }
+  };
+
+  const handleCreateSubcategory = async (sub: {
+    category_id: string;
+    name: string;
+    slug: string;
+    description: string;
+    is_active: boolean;
+  }) => {
+    try {
+      await apiService.createSubcategory(sub);
+      await loadData();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to create subcategory');
+    }
+  };
+
+  const handleToggleSubcategory = async (subId: string) => {
+    try {
+      const target = subcategories.find((s) => s.id === subId);
+      await apiService.toggleSubcategoryStatus(subId, target?.is_active);
+      await loadData();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to update subcategory status');
+    }
+  };
+
+  const handleDeleteSubcategory = async (subId: string) => {
+    try {
+      await apiService.deleteSubcategory(subId);
+      await loadData();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to delete subcategory');
+    }
+  };
+
+  const handleCreateService = async (srv: {
+    subcategory_id: string;
+    name: string;
+    slug: string;
+    short_description: string;
+    base_price: number;
+    price_type: 'FIXED' | 'HOURLY' | 'INSPECTION';
+    estimated_duration_minutes: number;
+    is_active: boolean;
+  }) => {
+    try {
+      await apiService.createService(srv);
+      await loadData();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to create service');
+    }
+  };
+
+  const handleToggleService = async (srvId: string) => {
+    try {
+      const target = services.find((s) => s.id === srvId);
+      await apiService.toggleServiceStatus(srvId, target?.is_active);
+      await loadData();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to update service status');
+    }
+  };
+
+  const handleDeleteService = async (srvId: string) => {
+    try {
+      await apiService.deleteService(srvId);
+      await loadData();
+    } catch (err: any) {
+      setApiError(err?.message || 'Failed to delete service');
+    }
+  };
+
+  const handleReviewDocument = async (
+    workerId: string,
+    documentId: string,
+    action: 'APPROVE' | 'REJECT',
+    reason?: string
+  ) => {
+    try {
+      await apiService.reviewWorkerDocument(workerId, documentId, action, reason);
+      await loadData();
+    } catch (err: any) {
+      setApiError(err?.message || 'Document review failed');
+    }
+  };
+
+  const handleUpdateUserStatus = async (userId: string, status: 'ACTIVE' | 'SUSPENDED') => {
+    try {
+      await apiService.updateUserStatus(userId, status);
+      await loadData();
+    } catch (err: any) {
+      setApiError(err?.message || 'User status update failed');
+    }
+  };
+
   const getPageTitle = () => {
     switch (activeTab) {
       case 'overview':
         return { title: 'Executive Overview', subtitle: 'Marketplace platform activity & business metrics' };
       case 'workers':
         return { title: 'Worker Management & KYC', subtitle: 'Identity verification and onboarding review queue' };
+      case 'users':
+        return { title: 'Customers & Platform Users', subtitle: 'Registered customer and partner accounts' };
       case 'videos':
         return { title: 'Showcase Video Moderation', subtitle: '30-second skill videos submitted by specialists' };
       case 'catalog':
@@ -272,13 +390,24 @@ export const App: React.FC = () => {
           {activeTab === 'workers' && (
             <WorkersPage
               workers={workers}
+              globalSearch={searchTerm}
               onReviewWorker={handleReviewWorker}
+              onReviewDocument={handleReviewDocument}
+            />
+          )}
+
+          {activeTab === 'users' && (
+            <UsersPage
+              users={users}
+              globalSearch={searchTerm}
+              onUpdateUserStatus={handleUpdateUserStatus}
             />
           )}
 
           {activeTab === 'videos' && (
             <VideosPage
               videos={videos}
+              globalSearch={searchTerm}
               onReviewVideo={handleReviewVideo}
             />
           )}
@@ -286,14 +415,25 @@ export const App: React.FC = () => {
           {activeTab === 'catalog' && (
             <CatalogPage
               categories={categories}
+              subcategories={subcategories}
+              services={services}
+              globalSearch={searchTerm}
               onCreateCategory={handleCreateCategory}
               onToggleStatus={handleToggleCategory}
+              onDeleteCategory={handleDeleteCategory}
+              onCreateSubcategory={handleCreateSubcategory}
+              onToggleSubcategoryStatus={handleToggleSubcategory}
+              onDeleteSubcategory={handleDeleteSubcategory}
+              onCreateService={handleCreateService}
+              onToggleServiceStatus={handleToggleService}
+              onDeleteService={handleDeleteService}
             />
           )}
 
           {activeTab === 'bookings' && (
             <BookingsPage
               bookings={bookings}
+              globalSearch={searchTerm}
               onCancelBooking={handleCancelBooking}
             />
           )}
@@ -301,6 +441,7 @@ export const App: React.FC = () => {
           {activeTab === 'payments' && (
             <PaymentsPage
               payments={payments}
+              globalSearch={searchTerm}
               onRefundPayment={handleRefundPayment}
             />
           )}

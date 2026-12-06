@@ -2,6 +2,7 @@ import React from 'react';
 import {
   LayoutDashboard,
   Users,
+  UserCheck,
   Video,
   Layers,
   CalendarCheck,
@@ -10,7 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
-export type NavTab = 'overview' | 'workers' | 'videos' | 'catalog' | 'bookings' | 'payments' | 'settings';
+export type NavTab = 'overview' | 'workers' | 'users' | 'videos' | 'catalog' | 'bookings' | 'payments' | 'settings';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -53,6 +54,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {pendingKycCount > 0 && (
             <span className="nav-badge alert">{pendingKycCount}</span>
           )}
+        </button>
+
+        <button
+          className={`nav-item ${activeTab === 'users' ? 'active' : ''}`}
+          onClick={() => onSelectTab('users')}
+        >
+          <UserCheck size={18} />
+          <span>Customers & Users</span>
         </button>
 
         <button
